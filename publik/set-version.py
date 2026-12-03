@@ -5,7 +5,7 @@
     python3 -I publik/set-version.py <from> <to>
 
 Used by release.sh (a publik-only version such as 1.0.4-rc.5.1 on
-fjenn/spotless's 1.0.4-rc.5) and by sync.sh (back to fjenn/spotless's version
+fjenn/spotless's 1.0.4-rc.5, or 1.0.5+publik.1 on 1.0.5) and by sync.sh (back to fjenn/spotless's version
 before merging a new release of it). Run from the repository root.
 """
 import sys
@@ -24,8 +24,19 @@ def main() -> None:
     old, new = sys.argv[1], sys.argv[2]
     swap("Cargo.toml", f'version = "{old}"', f'version = "{new}"')
     swap("src-tauri/tauri.conf.json", f'"version": "{old}"', f'"version": "{new}"')
-    # The workspace crates in the lock file all carry the workspace version.
-    swap("Cargo.lock", f'version = "{old}"', f'version = "{new}"', every=True)
+    # The workspace crates in the lock file carry the workspace version; crates from a
+    # registry or git (they have a `source`) may share the number and keep it.
+    with open("Cargo.lock", encoding="utf-8") as f:
+        blocks = f.read().split("[[package]]")
+    hits = 0
+    for i, b in enumerate(blocks[1:], 1):
+        if "\nsource = " not in b and f'\nversion = "{old}"\n' in b:
+            blocks[i] = b.replace(f'\nversion = "{old}"\n', f'\nversion = "{new}"\n', 1)
+            hits += 1
+    if not hits:
+        sys.exit(f"set-version: Cargo.lock has no workspace crate at {old!r}")
+    with open("Cargo.lock", "w", encoding="utf-8") as f:
+        f.write("[[package]]".join(blocks))
 
 
 if __name__ == "__main__":

@@ -32,4 +32,5 @@ src-tauri/tauri.linux.conf.json
 ui/src/lib/publik/gate-state.svelte.ts
 ui/src/lib/publik/Gate.svelte
 ui/src/lib/updater.svelte.ts
+ui/src/lib/version.ts
 ui/src/routes/+layout.svelte

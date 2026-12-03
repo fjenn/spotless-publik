@@ -48,7 +48,7 @@ object AppVersion {
     /// (rc.10 > rc.9). Anything that doesn't parse compares as not-newer, so a weird tag can never
     /// invent an update.
     fun isNewer(a: String, b: String): Boolean {
-        val ap = a.split("-"); val bp = b.split("-")
+        val ap = a.substringBefore('+').split("-"); val bp = b.substringBefore('+').split("-") // publik edition: 1.0.5+publik.1 is 1.0.5
         val pa = ap[0].split("."); val pb = bp[0].split(".")
         for (i in 0 until 3) {
             val x = (pa.getOrNull(i) ?: "0").toIntOrNull() ?: return false

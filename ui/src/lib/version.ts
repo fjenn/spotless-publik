@@ -8,6 +8,8 @@ export const isPrerelease = (v: string) => v.includes('-');
  *  (rc.10 > rc.9). Anything that doesn't parse compares as not-newer, so a weird tag can never
  *  invent an update. */
 export function isNewer(a: string, b: string): boolean {
+	// publik edition: build metadata (1.0.5+publik.1) does not order versions, as in semver.
+	[a, b] = [a.split('+')[0], b.split('+')[0]];
 	const [ac, ...ap] = a.split('-');
 	const [bc, ...bp] = b.split('-');
 	const pa = ac.split('.').map(Number);

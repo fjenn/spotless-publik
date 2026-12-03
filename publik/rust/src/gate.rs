@@ -559,6 +559,7 @@ fn sign_in_window<R: Runtime>(app: &AppHandle<R>, embed_url: &str) -> &'static s
     };
     let (tx, rx) = mpsc::channel();
     let done = tx.clone();
+    let navigated = tx.clone();
     let (build_tx, build_rx) = mpsc::channel();
     let handle = app.clone();
     // Windows are made on the main thread.
@@ -569,15 +570,23 @@ fn sign_in_window<R: Runtime>(app: &AppHandle<R>, embed_url: &str) -> &'static s
         let mut builder = WebviewWindowBuilder::new(&handle, "publik-sign-in", WebviewUrl::External(url))
             .title("Sign in with publik")
             .inner_size(480.0, 720.0)
+            .min_inner_size(400.0, 520.0)
+            // On the screen, in its middle: a window that opens half off the screen hides its button.
+            .center()
             .incognito(true)
             .on_new_window(|_, _| NewWindowResponse::Deny)
-            .on_navigation(|u| matches!(u.scheme(), "https" | "about" | "blob" | "data"))
-            .on_page_load(move |window, page| {
+            .on_navigation(move |u| {
+                // The last step can arrive as a navigation before (or without) a page load.
+                if u.path().starts_with("/embed/done") {
+                    let _ = navigated.send("done");
+                }
+                matches!(u.scheme(), "https" | "about" | "blob" | "data")
+            })
+            .on_page_load(move |_window, page| {
                 if matches!(page.event(), PageLoadEvent::Finished)
                     && page.url().path().starts_with("/embed/done")
                 {
                     let _ = done.send("done");
-                    let _ = window.close();
                 }
             });
         if let Some(main) = main.as_ref() {
@@ -609,7 +618,15 @@ fn sign_in_window<R: Runtime>(app: &AppHandle<R>, embed_url: &str) -> &'static s
     if !build_rx.recv().unwrap_or(false) {
         return "closed";
     }
-    rx.recv().unwrap_or("closed")
+    let result = rx.recv().unwrap_or("closed");
+    // Done: close the sign-in window; the gate reads the wallet again and lets the app show.
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = handle.get_webview_window("publik-sign-in") {
+            let _ = w.close();
+        }
+    });
+    result
 }
 
 /// After a sign-in in the browser, put Spotless back in front, centred.
