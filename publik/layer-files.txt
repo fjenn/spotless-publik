@@ -10,6 +10,11 @@ android/app/src/main/java/app/spotless/publik/Publik.kt
 android/app/src/main/java/app/spotless/publik/PublikGate.kt
 Cargo.lock
 Cargo.toml
+ios/Encore/Encore/App/EncoreApp.swift
+ios/Encore/Encore/Publik/publik-app-token.txt
+ios/Encore/Encore/Publik/Publik.swift
+ios/Encore/Encore/Publik/PublikGate.swift
+ios/Encore/project.yml
 publik/layer-files.txt
 publik/list.sh
 publik/README.md

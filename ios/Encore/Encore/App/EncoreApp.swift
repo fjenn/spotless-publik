@@ -15,12 +15,14 @@ struct EncoreApp: App {
 
     var body: some Scene {
         WindowGroup {
+            PublikGate { // publik edition: Sign in with publik before the app (Publik/PublikGate.swift)
             Group {
                 switch boot.state {
                 case .ready(let app): AppRoot(app: app)
                 case .failed(let failure): CoreStartFailedView(failure: failure) { boot.retry() }
                 }
             }
+            } // publik edition
             .overlay { LaunchCover() }
         }
     }

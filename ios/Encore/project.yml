@@ -32,7 +32,7 @@ targets:
       - package: EncoreCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.spotlessmusic.ios
+        PRODUCT_BUNDLE_IDENTIFIER: app.spotlessmusic.ios.publik # publik edition: beside the main Spotless
         PRODUCT_NAME: Encore
         INFOPLIST_FILE: Encore/Info.plist
         TARGETED_DEVICE_FAMILY: "1"
