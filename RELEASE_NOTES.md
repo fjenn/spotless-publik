@@ -1,5 +1,11 @@
+## Spotless 1.0.5
+
+- Every platform in one release: Mac, Windows, Linux, Android and now iPhone. Spotless for iPhone is the full app; it is not on the App Store, so install `Spotless.ipa` with AltStore, SideStore or Sideloadly (see the README). Add the AltStore source to get updates.
+- Android matches the iPhone app more closely: a playlist's Play button keeps the sort you picked even before the page has loaded, the sort sheet's check mark sits where it should, scrubber times no longer jitter, Made for you covers have rounded shadows, and screen readers get the same actions on tracks, search results and library rows.
+
 ## Spotless 1.0.4-rc.14
 
+- New: Spotless for Android (Android 8 and later). Same app as on iPhone. Download `Spotless-android.apk`, open it and allow the install; it updates itself from then on. First Android release.
 - Downloads: when YouTube limits how much you can download, Spotless now says so and carries on by itself after a pause. It used to show "No internet connection available" and get stuck part-way through a playlist.
 - Queue: when you start a playlist or album in the middle, "Show earlier songs" above Now playing lists the songs before the one you picked, and a click plays one.
 

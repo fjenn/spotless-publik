@@ -23,7 +23,7 @@
 <div align="center">
 
 <sub>Apple silicon and Intel, signed and notarized, updates itself.
-&nbsp;·&nbsp; <b>iPhone:</b> coming soon to the App Store; <a href="#install-on-iphone">install it yourself</a> in the meantime.</sub><br>
+&nbsp;·&nbsp; <b>iPhone:</b> not on the App Store; <a href="#install-on-iphone">sideload it</a> with AltStore, SideStore or Sideloadly.</sub><br>
 <sub>[Website][website] &nbsp;·&nbsp; [Support][support] &nbsp;·&nbsp; [All releases][releases]
 &nbsp;·&nbsp; [Report a bug][bug]</sub>
 
@@ -54,12 +54,22 @@
 
 ## Install on iPhone
 
-Spotless for iPhone is coming to the App Store soon. If you want it now, install it yourself:
+Spotless isn't on the App Store, so you install it yourself. This is the full iPhone app, the same
+one as on TestFlight. It needs iOS 17 or later. Step by step: [opena.tech/spotless/iphone](https://opena.tech/spotless/iphone).
 
+- **AltStore or SideStore:** add this source, then install Spotless from it. Updates show up there too.
+  ```
+  https://github.com/fjenn/spotless/releases/latest/download/altstore.json
+  ```
+- **Sideloadly** (from a Mac or PC): download
+  [`Spotless.ipa`](https://github.com/fjenn/spotless/releases/latest/download/Spotless.ipa),
+  drop it into [Sideloadly](https://sideloadly.io) with your iPhone connected, then trust the app in
+  Settings > General > VPN & Device Management.
 - **Build it** with Xcode and your own Apple ID, following [Build from source › iPhone](#iphone)
-  (change the bundle ID and team to your own). An AI coding agent can do this from this README.
-- **Or sideload the ready-made IPA** from the latest `ios-v*` [release][releases] with the tool you
-  prefer. Needs iOS 17 or later.
+  (change the bundle ID and team to your own).
+
+With a free Apple ID, sideloaded apps need a refresh every 7 days; [AltStore](https://altstore.io) and
+[SideStore](https://sidestore.io) do that for you.
 
 ## Install on Linux
 
@@ -80,6 +90,15 @@ Early release for Windows 10 and 11 (x64). Download `Spotless-Setup.exe` from th
 The installer is not code-signed yet (signing is being set up), so Windows SmartScreen shows
 "Windows protected your PC": choose **More info**, then **Run anyway**. Check the download against
 `SHA256SUMS` on the same release.
+
+## Install on Android
+
+Early release for Android 8 and later. On the phone, download
+[`Spotless-android.apk`](https://github.com/fjenn/spotless/releases/latest/download/Spotless-android.apk)
+and open it; Android asks once to allow installs from your browser. Smaller per-chip files
+(`-android-arm64.apk` for current phones) are on the
+[latest release](https://github.com/fjenn/spotless/releases/latest). The app checks for updates
+itself and verifies each one against `SHA256SUMS`.
 
 ## What it does
 
@@ -254,7 +273,8 @@ live.
 <summary><b>Does it work on Windows, Linux or Android?</b></summary>
 <br>
 Linux: yes, see <a href="#install-on-linux">Install on Linux</a>. Windows: yes, see
-<a href="#install-on-windows">Install on Windows</a> (not code-signed yet). Android is not planned yet.
+<a href="#install-on-windows">Install on Windows</a> (not code-signed yet). Android: yes, see
+<a href="#install-on-android">Install on Android</a>.
 </details>
 
 ## Credits
