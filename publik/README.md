@@ -15,6 +15,16 @@ plus a small layer that publik ([publikhq.com](https://publikhq.com)) needs to l
 - **Its own updates.** `src-tauri/tauri.conf.json` points the updater at this repository's
   releases, so a publik copy only ever updates to the publik edition.
 
+**Android** (since 1.0.5). The same gate in Kotlin, a port of publik's phone module
+(publikhq.com/sdk/publik.rn.md): `android/app/src/main/java/app/spotless/publik/Publik.kt` (the
+requests, the key encrypted with an Android Keystore key, usage counting with `"os": "android"`
+while the app is in the foreground) and `PublikGate.kt` (the screens, and the sign-in in a
+full-screen web view inside the app that closes at `/embed/done`; no browser opens). Hooks, each
+marked "publik edition": `PublikGate { … }` around the root in `MainActivity.kt`, the update feed in
+`app/Updater.kt` (this repository's releases), and in `android/app/build.gradle.kts` the
+`.publik` application ID suffix (it installs beside the no-account Spotless), the app token from
+`src-tauri/publik-app-token.txt`, and the version code of a `vX.N` version.
+
 The app uses no AI, so signed-in people never see a plan screen (`USES_AI = false`).
 `src-tauri/publik-app-token.txt` is publik's app token, committed as publik's guide says: a `pat_`
 token only mints capped keys for this app.

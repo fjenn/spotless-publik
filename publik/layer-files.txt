@@ -2,6 +2,11 @@
 .github/workflows/publik-linux-check.yml
 .github/workflows/publik-sync.yml
 .github/workflows/publik-windows-check.yml
+android/app/build.gradle.kts
+android/app/src/main/java/app/spotless/app/Updater.kt
+android/app/src/main/java/app/spotless/MainActivity.kt
+android/app/src/main/java/app/spotless/publik/Publik.kt
+android/app/src/main/java/app/spotless/publik/PublikGate.kt
 Cargo.lock
 Cargo.toml
 publik/layer-files.txt

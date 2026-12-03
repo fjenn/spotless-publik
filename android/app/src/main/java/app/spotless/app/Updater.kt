@@ -83,7 +83,7 @@ class UpdateFailure(message: String) : Exception(message)
 class AppUpdater private constructor() {
     companion object {
         val shared = AppUpdater()
-        const val latestRelease = "https://api.github.com/repos/fjenn/spotless/releases/latest"
+        const val latestRelease = "https://api.github.com/repos/fjenn/spotless-publik/releases/latest" // publik edition: its own releases
         /// How often the quiet check repeats while the app stays open.
         const val quietIntervalMs = 6L * 60 * 60 * 1000
 

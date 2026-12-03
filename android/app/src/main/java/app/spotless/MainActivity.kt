@@ -23,6 +23,7 @@ import app.spotless.screens.ImportFlow
 import app.spotless.screens.WebSession
 import app.spotless.screens.confirmDeletePlaylist
 import app.spotless.screens.installPodcastHooks
+import app.spotless.publik.PublikGate // publik edition
 
 /** The single activity. Dark only and edge to edge, like the iPhone app. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
             // Test tags are the iOS accessibility identifiers: exposed as resource ids (sheets and
             // dialogs included), so uiautomator finds elements by the names the XCUITests use.
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                SpotlessTheme { EncoreApp(container) }
+                SpotlessTheme { PublikGate { EncoreApp(container) } } // publik edition: Sign in with publik first
             }
         }
         // A link opened the app (iOS: `.onOpenURL`). A restored activity doesn't open it again.

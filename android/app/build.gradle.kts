@@ -15,7 +15,7 @@ val appVersion: String = releaseProp("appVersion")
     ?: "1.0.4"
 
 // 1.2.3-rc.4 → 1020304, 1.2.3 → 1020399: grows with every release candidate and with the final.
-val appVersionCode: Int = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-\\D*(\\d+)?.*)?$").find(appVersion)?.destructured
+val appVersionCode: Int = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-\\D*(\\d+)?.*)?$").find(appVersion.replace(Regex("^(\\d+\\.\\d+\\.\\d+)\\.\\d+$"), "$1"))?.destructured // publik edition: 1.0.5.1 takes 1.0.5's code
     ?.let { (major, minor, patch, pre) ->
         val n = if ("-" in appVersion) (pre.toIntOrNull() ?: 0) else 99
         check(minor.toInt() < 100 && patch.toInt() < 100 && n < 100) { "version $appVersion does not fit the versionCode scheme" }
@@ -36,6 +36,9 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersion
+        // publik edition: its own app beside Spotless, and publik's app token (src-tauri/publik-app-token.txt)
+        applicationIdSuffix = ".publik"
+        buildConfigField("String", "PUBLIK_APP_TOKEN", "\"" + rootProject.file("../src-tauri/publik-app-token.txt").readText().trim() + "\"")
     }
 
     signingConfigs {

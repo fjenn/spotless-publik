@@ -94,11 +94,12 @@ The installer is not code-signed yet (signing is being set up), so Windows Smart
 ## Install on Android
 
 Early release for Android 8 and later. On the phone, download
-[`Spotless-android.apk`](https://github.com/fjenn/spotless/releases/latest/download/Spotless-android.apk)
-and open it; Android asks once to allow installs from your browser. Smaller per-chip files
+[`Spotless-android.apk`](https://github.com/fjenn/spotless-publik/releases/latest/download/Spotless-android.apk)
+and open it; Android asks once to allow installs from your browser. It opens with Sign in with
+publik, and installs beside the no-account Spotless if you have that too. Smaller per-chip files
 (`-android-arm64.apk` for current phones) are on the
-[latest release](https://github.com/fjenn/spotless/releases/latest). The app checks for updates
-itself and verifies each one against `SHA256SUMS`.
+[latest release](https://github.com/fjenn/spotless-publik/releases/latest). The app checks for
+updates itself (from this repository) and verifies each one against `SHA256SUMS`.
 
 ## What it does
 
