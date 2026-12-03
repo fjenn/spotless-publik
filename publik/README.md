@@ -4,9 +4,11 @@ This repository, **fjenn/spotless-publik**, is exactly [fjenn/spotless](https://
 plus a small layer that publik ([publikhq.com](https://publikhq.com)) needs to list the app:
 
 - **Sign in with publik.** At launch the app window shows "Sign in with publik" over the app
-  (`ui/src/lib/publik/Gate.svelte`) until the person has signed in in the browser; there is no way
-  past it, as publik's own module does it. The flow and publik's requests are in `publik/rust/`
-  (`gate.rs`, `client.rs`).
+  (`ui/src/lib/publik/Gate.svelte`) until the person has signed in; there is no way past it, as
+  publik's own module does it. The sign-in runs inside the app, as publik's current module does it:
+  publik's `embed_url` page in a child window of the app (a session that keeps nothing, no new
+  windows) that closes at `/embed/done`; no browser opens. The flow and publik's requests are in
+  `publik/rust/` (`gate.rs`, `client.rs`).
 - **Usage counting.** After sign-in, `app_opened`, then `active_session` every 30 minutes while
   the app runs (`POST /api/v1/telemetry`). `DO_NOT_TRACK`, `PUBLIK_TELEMETRY=0` or publik's
   `consent.json` turn it off.

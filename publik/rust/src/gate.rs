@@ -22,6 +22,11 @@ use super::USES_AI;
 pub const SIGN_IN_TITLE: &str = "Sign in with publik";
 pub const SIGN_IN_BODY: &str = "This app uses your publik account. Click Sign in with publik, then sign in in your browser. This window continues when you are signed in.";
 pub const SIGN_IN_WAITING: &str = "Waiting for you to sign in in your browser.";
+/// The sign-in inside the app (publik's current module): no browser opens.
+pub const SIGN_IN_HERE_BODY: &str =
+    "This app uses your publik account. Click Sign in with publik and sign in here. No browser opens.";
+pub const SIGN_IN_NO_LINK: &str =
+    "publik did not send a sign-in link for this computer. Click Sign in with publik to try again.";
 pub const SIGN_IN_TIMED_OUT: &str =
     "No sign-in after 10 minutes. Click Sign in with publik to try again.";
 pub const PLAN_TITLE: &str = "Choose how to pay for AI";
@@ -46,6 +51,34 @@ pub trait GateUi {
     fn show(&mut self, screen: &Screen, done: Arc<AtomicBool>) -> Option<&'static str>;
     /// Opens a publik page in the person's browser.
     fn open_url(&mut self, url: &str);
+    /// Whether the sign-in runs inside the app ([`GateUi::sign_in`]); a UI
+    /// without a window (the tests' script) keeps the browser.
+    fn signs_in_here(&self) -> bool {
+        false
+    }
+    /// Shows publik's `embed_url` page in a window of the app until it reaches
+    /// `/embed/done` ("done") or the person closes it ("closed").
+    fn sign_in(&mut self, _embed_url: &str) -> &'static str {
+        "closed"
+    }
+}
+
+/// The sign-in page inside the app: `embed_url` from the wallet or this
+/// computer's credential, else `claim_url` with `/claim/` made `/embed/claim/`;
+/// only ever publik's own `/embed/claim/` page.
+fn embed_url(env: &Env, wallet: &Value) -> Option<String> {
+    let cred = env.read_credential();
+    let get = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).filter(|u| !u.is_empty()).map(str::to_string);
+    let url = get(wallet, "embed_url")
+        .or_else(|| get(&cred, "embed_url"))
+        .or_else(|| {
+            get(wallet, "claim_url")
+                .or_else(|| get(&cred, "claim_url"))
+                .map(|c| c.replacen("/claim/", "/embed/claim/", 1))
+        })?;
+    let ok = url.starts_with(&format!("{}/embed/claim/", env.origin))
+        && !url.chars().any(|c| c.is_whitespace() || c == '\\');
+    ok.then_some(url)
 }
 
 pub fn sign_in_screen(note: Option<&str>) -> Screen {
@@ -273,6 +306,7 @@ fn ask(ui: &mut dyn GateUi, screen: &Screen) -> &'static str {
 /// Usage counting starts after it ([`client::start_telemetry`]).
 pub fn ensure_signed_in(env: &Env, ui: &mut dyn GateUi) -> Passed {
     let mut wiped = false;
+    let mut sign_note: Option<&'static str> = None;
     loop {
         let key = match env.key().map(Ok).unwrap_or_else(|| client::provision(env)) {
             Ok(key) => key,
@@ -302,6 +336,21 @@ pub fn ensure_signed_in(env: &Env, ui: &mut dyn GateUi) -> Passed {
             }
         };
 
+        if !client::is_claimed(&wallet) && ui.signs_in_here() {
+            // The sign-in runs inside the app, then the loop reads the wallet again.
+            let mut screen = sign_in_screen(sign_note);
+            screen.body = SIGN_IN_HERE_BODY.into();
+            if ask(ui, &screen) == "sign_in" {
+                match embed_url(env, &wallet) {
+                    Some(url) => {
+                        sign_note = None;
+                        ui.sign_in(&url);
+                    }
+                    None => sign_note = Some(SIGN_IN_NO_LINK),
+                }
+            }
+            continue;
+        }
         if !client::is_claimed(&wallet) {
             let url = claim_url(env, &wallet);
             wait_in_browser(
@@ -387,7 +436,7 @@ pub fn publik_gate_screen() -> Option<Screen> {
             .lock()
             .ok()
             .and_then(|s| s.clone())
-            .unwrap_or_else(|| waiting_screen()),
+            .unwrap_or_else(waiting_screen),
     )
 }
 
@@ -407,11 +456,12 @@ fn waiting_screen() -> Screen {
 }
 
 /// The gate's screens, shown by the app window (Gate.svelte asks for them).
-struct WindowUi {
+struct WindowUi<R: Runtime> {
     presses: mpsc::Receiver<String>,
+    app: AppHandle<R>,
 }
 
-impl GateUi for WindowUi {
+impl<R: Runtime> GateUi for WindowUi<R> {
     fn show(&mut self, screen: &Screen, done: Arc<AtomicBool>) -> Option<&'static str> {
         if let Ok(mut current) = shared().screen.lock() {
             *current = Some(screen.clone());
@@ -434,6 +484,14 @@ impl GateUi for WindowUi {
                 }
             }
         }
+    }
+
+    fn signs_in_here(&self) -> bool {
+        true
+    }
+
+    fn sign_in(&mut self, embed_url: &str) -> &'static str {
+        sign_in_window(&self.app, embed_url)
     }
 
     fn open_url(&mut self, url: &str) {
@@ -470,7 +528,10 @@ pub fn spawn<R: Runtime>(app: &AppHandle<R>) {
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        let mut ui = WindowUi { presses: rx };
+        let mut ui = WindowUi {
+            presses: rx,
+            app: app.clone(),
+        };
         let passed = ensure_signed_in(&Env::from_process(), &mut ui);
         log::info!(
             "publik: signed in (choice {:?})",
@@ -484,6 +545,71 @@ pub fn spawn<R: Runtime>(app: &AppHandle<R>) {
             bring_to_front(&app);
         }
     });
+}
+
+/// publik's `sign_in_window`: Sign in with publik in a child window of the
+/// app's window, a session that keeps nothing and opens no other window.
+/// Blocks until it ends: "done" once `/embed/done` has loaded, "closed" when
+/// the person closes the window.
+fn sign_in_window<R: Runtime>(app: &AppHandle<R>, embed_url: &str) -> &'static str {
+    use tauri::webview::{NewWindowResponse, PageLoadEvent};
+    use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+    let Ok(url) = embed_url.parse::<Url>() else {
+        return "closed";
+    };
+    let (tx, rx) = mpsc::channel();
+    let done = tx.clone();
+    let (build_tx, build_rx) = mpsc::channel();
+    let handle = app.clone();
+    // Windows are made on the main thread.
+    let _ = app.run_on_main_thread(move || {
+        let main = handle
+            .get_webview_window("main")
+            .or_else(|| handle.webview_windows().into_values().next());
+        let mut builder = WebviewWindowBuilder::new(&handle, "publik-sign-in", WebviewUrl::External(url))
+            .title("Sign in with publik")
+            .inner_size(480.0, 720.0)
+            .incognito(true)
+            .on_new_window(|_, _| NewWindowResponse::Deny)
+            .on_navigation(|u| matches!(u.scheme(), "https" | "about" | "blob" | "data"))
+            .on_page_load(move |window, page| {
+                if matches!(page.event(), PageLoadEvent::Finished)
+                    && page.url().path().starts_with("/embed/done")
+                {
+                    let _ = done.send("done");
+                    let _ = window.close();
+                }
+            });
+        if let Some(main) = main.as_ref() {
+            builder = match builder.parent(main) {
+                Ok(b) => b,
+                Err(_) => {
+                    let _ = build_tx.send(false);
+                    return;
+                }
+            };
+        }
+        match builder.build() {
+            Ok(window) => {
+                let closed = tx.clone();
+                window.on_window_event(move |event| {
+                    if let WindowEvent::Destroyed = event {
+                        let _ = closed.send("closed");
+                    }
+                });
+                let _ = window.set_focus();
+                let _ = build_tx.send(true);
+            }
+            Err(e) => {
+                log::warn!("publik: could not open the sign-in window: {e}");
+                let _ = build_tx.send(false);
+            }
+        }
+    });
+    if !build_rx.recv().unwrap_or(false) {
+        return "closed";
+    }
+    rx.recv().unwrap_or("closed")
 }
 
 /// After a sign-in in the browser, put Spotless back in front, centred.
