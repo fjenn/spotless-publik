@@ -10,6 +10,7 @@ final class PublikGateModel {
     var passed = false
     var screen: Publik.Screen?
     var signInURL: URL?
+    var signingIn = false // after /embed/done: "Signing you in…" while the wallet is read again
     private var press: CheckedContinuation<String, Never>?
     private var end: CheckedContinuation<String, Never>?
     private var startedGate = false
@@ -19,7 +20,7 @@ final class PublikGateModel {
         startedGate = true
         if ProcessInfo.processInfo.environment["PUBLIK_SELF_TEST"] == "1" { Task { print(await Publik.selfTest()) } }
         let ui = Publik.UI(
-            show: { s in await withCheckedContinuation { c in Task { @MainActor in self.press = c; self.screen = s } } },
+            show: { s in await withCheckedContinuation { c in Task { @MainActor in self.press = c; self.signingIn = false; self.screen = s } } },
             signIn: { url in await withCheckedContinuation { c in Task { @MainActor in self.end = c; self.signInURL = URL(string: url) } } }
         )
         Task {
@@ -28,7 +29,11 @@ final class PublikGateModel {
         }
     }
     func tap(_ action: String) { let c = press; press = nil; c?.resume(returning: action) }
-    func finishSignIn(_ result: String) { let c = end; end = nil; signInURL = nil; c?.resume(returning: result) }
+    func finishSignIn(_ result: String) {
+        guard let c = end else { return }
+        end = nil; signInURL = nil; screen = nil; signingIn = result == "done"
+        c.resume(returning: result)
+    }
 }
 
 /// Nothing of the app renders before the gate passes.
@@ -67,7 +72,12 @@ struct PublikGate<Content: View>: View {
                 .padding(.horizontal, 32)
                 .frame(maxWidth: 440)
             } else {
-                ProgressView().tint(Palette.text)
+                VStack(spacing: 16) {
+                    ProgressView().tint(Palette.text)
+                    if model.signingIn {
+                        Text("Signing you in…").font(Typo.font(16)).foregroundStyle(Palette.text.opacity(0.7))
+                    }
+                }
             }
         }
         .fullScreenCover(isPresented: Binding(get: { model.signInURL != nil }, set: { if !$0 { model.finishSignIn("closed") } })) {
