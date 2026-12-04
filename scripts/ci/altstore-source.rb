@@ -29,7 +29,7 @@ site = "https://opena.tech"
 
 out = {
   name: "Spotless",
-  identifier: "app.spotlessmusic.source",
+  identifier: info.fetch("CFBundleIdentifier").end_with?(".publik") ? "app.spotlessmusic.publik.source" : "app.spotlessmusic.source",
   subtitle: "Free music, podcasts and audiobooks. No ads.",
   description: "The official source for Spotless for iPhone. Free and open source (GPL-3.0).",
   iconURL: "#{site}/icons/spotless.webp",
@@ -37,7 +37,7 @@ out = {
   tintColor: "#FF2D7A",
   apps: [{
     name: "Spotless",
-    bundleIdentifier: "app.spotlessmusic.ios",
+    bundleIdentifier: info.fetch("CFBundleIdentifier"),
     developerName: "opena",
     subtitle: "Free music, no ads.",
     localizedDescription: "Songs, albums, podcasts and free audiobooks with synced lyrics, offline downloads and playlist import. No account, no ads, no tracking.",
