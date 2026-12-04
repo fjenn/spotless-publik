@@ -298,6 +298,9 @@ jobs:
           set -euo pipefail
           LOG="$RUNNER_TEMP/archive.log"
           status=0
+          # publik edition: no TestFlight upload, so archive unsigned (the sideload IPA strips the
+          # signature anyway; the account is at its certificate limit and has no .publik profile).
+          NOSIGN=(); [ "$UPLOAD" = true ] || NOSIGN=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=)
           xcodebuild archive \
             -project "$PROJECT_DIR/Encore.xcodeproj" -scheme Encore -configuration Release \
             -destination generic/platform=iOS -archivePath "$ARCHIVE" \
@@ -306,7 +309,7 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER" \
-            DEVELOPMENT_TEAM="$TEAM_ID" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+            DEVELOPMENT_TEAM="$TEAM_ID" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" "${NOSIGN[@]}" \
             > "$LOG" 2>&1 || status=$?
           grep -E 'error:|Signing Identity|Provisioning Profile|\*\* ARCHIVE' "$LOG" | sort -u | head -100 || true
           if [ "$status" -ne 0 ]; then
@@ -336,7 +339,7 @@ jobs:
           # Every Mach-O (the app, its frameworks and dylibs, any extension) loses its signature.
           n=0
           while IFS= read -r -d '' f; do
-            if file -b "$f" | grep -q '^Mach-O'; then codesign --remove-signature "$f"; n=$((n + 1)); fi
+            if file -b "$f" | grep -q '^Mach-O'; then { ! codesign -d "$f" >/dev/null 2>&1 || codesign --remove-signature "$f"; }; n=$((n + 1)); fi
           done < <(find "$APP" -type f -perm -u+x -print0)
           echo "removed $n signatures"
           if codesign -d "$APP" >/dev/null 2>&1; then echo "::error::$APP is still signed"; exit 1; fi
