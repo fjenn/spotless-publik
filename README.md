@@ -59,10 +59,10 @@ one as on TestFlight. It needs iOS 17 or later. Step by step: [opena.tech/spotle
 
 - **AltStore or SideStore:** add this source, then install Spotless from it. Updates show up there too.
   ```
-  https://github.com/fjenn/spotless/releases/latest/download/altstore.json
+  https://github.com/fjenn/spotless-publik/releases/latest/download/altstore.json
   ```
 - **Sideloadly** (from a Mac or PC): download
-  [`Spotless.ipa`](https://github.com/fjenn/spotless/releases/latest/download/Spotless.ipa),
+  [`Spotless.ipa`](https://github.com/fjenn/spotless-publik/releases/latest/download/Spotless.ipa),
   drop it into [Sideloadly](https://sideloadly.io) with your iPhone connected, then trust the app in
   Settings > General > VPN & Device Management.
 - **Build it** with Xcode and your own Apple ID, following [Build from source › iPhone](#iphone)
