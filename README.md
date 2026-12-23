@@ -101,6 +101,10 @@ publik, and installs beside the no-account Spotless if you have that too. Smalle
 [latest release](https://github.com/fjenn/spotless-publik/releases/latest). The app checks for
 updates itself (from this repository) and verifies each one against `SHA256SUMS`.
 
+If Android says **App not installed**: the phone runs Android 7 or older (Settings › About phone
+› Android version), which Spotless does not support, or the file is for another chip (an
+`-arm64` file on a 32-bit phone). `Spotless-android.apk` runs on every chip.
+
 ## What it does
 
 Spotless plays music, podcasts and audiobooks. The Mac app (Tauri + Svelte) and the iPhone app
