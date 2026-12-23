@@ -27,6 +27,8 @@ pub const SIGN_IN_HERE_BODY: &str =
     "This app uses your publik account. Click Sign in with publik and sign in here. No browser opens.";
 pub const SIGN_IN_NO_LINK: &str =
     "publik did not send a sign-in link for this computer. Click Sign in with publik to try again.";
+pub const SIGN_IN_WINDOW_FAILED: &str =
+    "Could not open the sign-in window. Click Sign in with publik to try again.";
 pub const SIGN_IN_TIMED_OUT: &str =
     "No sign-in after 10 minutes. Click Sign in with publik to try again.";
 pub const PLAN_TITLE: &str = "Choose how to pay for AI";
@@ -57,7 +59,8 @@ pub trait GateUi {
         false
     }
     /// Shows publik's `embed_url` page in a window of the app until it reaches
-    /// `/embed/done` ("done") or the person closes it ("closed").
+    /// `/embed/done` ("done"), the person closes it ("closed"), or it could not
+    /// be opened ("failed").
     fn sign_in(&mut self, _embed_url: &str) -> &'static str {
         "closed"
     }
@@ -343,8 +346,7 @@ pub fn ensure_signed_in(env: &Env, ui: &mut dyn GateUi) -> Passed {
             if ask(ui, &screen) == "sign_in" {
                 match embed_url(env, &wallet) {
                     Some(url) => {
-                        sign_note = None;
-                        ui.sign_in(&url);
+                        sign_note = (ui.sign_in(&url) == "failed").then_some(SIGN_IN_WINDOW_FAILED);
                     }
                     None => sign_note = Some(SIGN_IN_NO_LINK),
                 }
@@ -550,12 +552,12 @@ pub fn spawn<R: Runtime>(app: &AppHandle<R>) {
 /// publik's `sign_in_window`: Sign in with publik in a child window of the
 /// app's window, a session that keeps nothing and opens no other window.
 /// Blocks until it ends: "done" once `/embed/done` has loaded, "closed" when
-/// the person closes the window.
+/// the person closes the window, "failed" if it could not be opened.
 fn sign_in_window<R: Runtime>(app: &AppHandle<R>, embed_url: &str) -> &'static str {
     use tauri::webview::{NewWindowResponse, PageLoadEvent};
     use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
     let Ok(url) = embed_url.parse::<Url>() else {
-        return "closed";
+        return "failed";
     };
     let (tx, rx) = mpsc::channel();
     let done = tx.clone();
@@ -616,14 +618,14 @@ fn sign_in_window<R: Runtime>(app: &AppHandle<R>, embed_url: &str) -> &'static s
         }
     });
     if !build_rx.recv().unwrap_or(false) {
-        return "closed";
+        return "failed";
     }
     let result = rx.recv().unwrap_or("closed");
     // Done: close the sign-in window; the gate reads the wallet again and lets the app show.
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(w) = handle.get_webview_window("publik-sign-in") {
-            let _ = w.close();
+            let _ = w.destroy();
         }
     });
     result
