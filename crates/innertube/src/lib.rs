@@ -20,6 +20,7 @@ pub mod podcasts;
 // ── stream: reliability ──
 pub mod reliability;
 // ── end stream: reliability ──
+pub mod road;
 pub mod rustypipe_fallback;
 // ── stream: search2 ──
 pub mod search;
