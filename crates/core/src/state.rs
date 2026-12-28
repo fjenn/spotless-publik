@@ -1416,13 +1416,15 @@ impl AppState {
         let resolved = crate::audioproxy::WANT_HEAD
             .scope(
                 true,
-                self.orchestrator.resolve(video_id, is_upload, self.quality(), &self.disabled_clients()),
+                self.orchestrator.play(video_id, is_upload, self.quality(), &self.disabled_clients(), false),
             )
             .await;
         // A refusal holds the hints and the lookahead back; a working resolve lets them go.
         crate::firstaudio::note_resolve(resolved.as_ref().err().map(ResolveError::is_transient));
         self.keep_anon_visitor();
-        let data = resolved?;
+        let (data, own) = resolved?;
+        // Nor another upload standing in for the song: a download reads this cache too.
+        //
         // Never cache rustypipe URLs: googlevideo serves them only for bounded-Range requests,
         // which mpv doesn't send → LOADING_FAILED(-13). Caching one poisons the videoId for ~6h.
         //
@@ -1431,7 +1433,7 @@ impl AppState {
         //
         // Nor a live playlist (#424): the broadcast it describes can end and the recording take
         // its videoId within the cache window, and a replay then needs a real `/player` answer.
-        if data.stream_client != "rustypipe" && !is_upload && !data.live {
+        if own && data.stream_client != "rustypipe" && !is_upload && !data.live {
             self.db.put_stream(
                 video_id,
                 &crate::db::CachedStream {
@@ -1486,7 +1488,7 @@ impl AppState {
         // ── stream: reliability ── the speculative lane: ahead of background work, behind clicks.
         let resolved = innertube::speculative(self.resolve(id, false, secs)).await;
         if let Ok(data) = &resolved {
-            if !data.live {
+            if !data.live && !player::is_playlist(&data.stream_url) {
                 crate::audioproxy::warm(&data.stream_url, &data.headers);
             }
         }
@@ -2890,7 +2892,13 @@ impl AppState {
             return;
         }
         let url = stream_url;
-        if self.player.current_path().as_deref() == Some(&url) {
+        let playing = self.player.current_path();
+        if playing.as_deref() == Some(&url) {
+            return;
+        }
+        // The same goes for a song that plays from a playlist, on either side of the boundary.
+        if [Some(&url), playing.as_ref()].into_iter().flatten().any(|u| player::is_playlist(u)) {
+            tracing::debug!(index = next_idx, "a playlist on this boundary, not primed");
             return;
         }
         // ── stream: audio ── the next track's gain rides with its gapless entry (no boundary click).
@@ -5714,7 +5722,8 @@ fn mpv_stream_url(data: &PlaybackData) -> String {
     //
     // A live playlist (#424) goes direct too: the chunking proxy serves one byte-range file per
     // registration, and a playlist is text that names other URLs, which mpv has to fetch itself.
-    if crate::http::has_proxy() || data.live {
+    // Neither does a recording's playlist.
+    if crate::http::has_proxy() || data.live || player::is_playlist(&data.stream_url) {
         return data.stream_url.clone();
     }
     let http = data.stream_url.starts_with("http://") || data.stream_url.starts_with("https://");

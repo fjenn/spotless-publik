@@ -857,9 +857,66 @@ pub async fn search_overview(
     query: String,
     record_history: bool,
 ) -> Result<SearchOverview, String> {
+    typing_rests(&query).await?;
     let mut ov = OVERVIEWS.run(Box::pin(overview_rows(state, query, record_history))).await??;
     ov.dropdown = dropdown_order(&ov).into_iter().map(DropRow::from).collect();
     Ok(ov)
+}
+
+/// How long typing must rest before the text so far is searched. One search is some five requests,
+/// and the phones start one on nearly every letter (their own wait is 180 ms, a letter on a phone
+/// takes about 300 ms), so five typed searches were over 200 requests. YouTube counts them per address and
+/// then refuses it for minutes: "over 5 songs, then nothing pops up" (report of Dec 24, 2026).
+const TYPING_RESTS: Duration = Duration::from_millis(350);
+/// One or two letters are nearly always a word begun (and still "U2" now and then).
+const TYPING_BEGUN: Duration = Duration::from_millis(800);
+/// A search this long after the one before it is not typing.
+const TYPING_GAP: Duration = Duration::from_millis(1_500);
+
+/// The query being typed: the newest search, when it came, and whether it carried on another.
+struct Typing(Mutex<Option<(String, tokio::time::Instant, bool)>>);
+
+static TYPING: Typing = Typing(Mutex::new(None));
+
+/// [`Typing::settle`] on the phones. The desktop's search field already waits for typing to rest
+/// (TopBar.svelte).
+async fn typing_rests(query: &str) -> Result<(), String> {
+    if cfg!(any(target_os = "ios", target_os = "android", test)) {
+        TYPING.settle(query.trim()).await?;
+    }
+    Ok(())
+}
+
+/// One is the other with letters added or taken away at the end.
+fn typed_on(a: &str, b: &str) -> bool {
+    a != b && (a.starts_with(b) || b.starts_with(a))
+}
+
+impl Typing {
+    /// Returns when `q` should be searched: at once, unless it carries on the search before it or
+    /// is only a letter or two; then once typing has rested. [`SUPERSEDED`] when `q` was typed on meanwhile. Two screens
+    /// asking for different things don't stop each other.
+    async fn settle(&self, q: &str) -> Result<(), String> {
+        let now = tokio::time::Instant::now();
+        let typing = {
+            let mut last = self.0.lock().unwrap();
+            // The same query again is the results and a chip asking side by side: both wait.
+            let typing = last.as_ref().is_some_and(|(p, at, typing)| {
+                now - *at < TYPING_GAP && (typed_on(p, q) || (p == q && *typing))
+            });
+            *last = Some((q.to_owned(), now, typing));
+            typing
+        };
+        let begun = q.chars().count() <= 2;
+        if !typing && !begun {
+            return Ok(());
+        }
+        tokio::time::sleep(if begun { TYPING_BEGUN } else { TYPING_RESTS }).await;
+        match self.0.lock().unwrap().as_ref() {
+            Some((newest, ..)) if typed_on(newest, q) => Err(SUPERSEDED.into()),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// How long YouTube may take over a whole search, retries included, before the library answers for
@@ -1051,6 +1108,9 @@ pub async fn search_page(
         return Ok(offline_page(state, &q, filter, f).await);
     }
     let first = continuation.is_none();
+    if first {
+        typing_rests(&q).await?;
+    }
     let page = match in_budget(Box::pin(page_once(state, &q, f, continuation.as_deref(), first))).await {
         Ok(p) => p,
         Err(e) if first => {
@@ -1247,6 +1307,56 @@ mod tests {
             assert_eq!(h.await.unwrap(), Err(SUPERSEDED.to_string()));
         }
         assert_eq!(slots.available_permits(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_what_typing_rests_on_is_searched() {
+        static T: Typing = Typing(Mutex::new(None));
+        let ask = |q: &'static str| tokio::spawn(T.settle(q));
+        let both = |q: &'static str| tokio::spawn(async move { tokio::join!(T.settle(q), T.settle(q)) });
+        let after = |ms| tokio::time::sleep(Duration::from_millis(ms));
+        let t0 = tokio::time::Instant::now();
+        // A search out of nowhere goes at once: a link, a recent search.
+        assert_eq!(T.settle("toto africa").await, Ok(()));
+        assert_eq!(t0.elapsed(), Duration::ZERO);
+        // A letter every 250 ms, one taken back: only the last one goes on.
+        let mut typed = Vec::new();
+        for q in ["a", "ab", "abb", "abbs", "abb", "abba"] {
+            after(250).await;
+            typed.push(ask(q));
+        }
+        let last = typed.pop().unwrap();
+        for h in typed {
+            assert_eq!(h.await.unwrap(), Err(SUPERSEDED.to_string()));
+        }
+        assert_eq!(last.await.unwrap(), Ok(()));
+        assert_eq!(t0.elapsed(), Duration::from_millis(6 * 250) + TYPING_RESTS);
+        // Another query, or the same one asked for by a second screen, never waits.
+        let t = tokio::time::Instant::now();
+        assert_eq!(T.settle("queen").await, Ok(()));
+        assert_eq!(T.settle("queen").await, Ok(()));
+        assert_eq!(t.elapsed(), Duration::ZERO);
+        // Two letters are searched too, if that is all there is.
+        let t = tokio::time::Instant::now();
+        assert_eq!(T.settle("u2").await, Ok(()));
+        assert_eq!(t.elapsed(), TYPING_BEGUN);
+        assert_eq!(T.settle("queen").await, Ok(()));
+        // A chip asks along with the results: neither goes before typing rests.
+        after(100).await;
+        let typed = both("queen o");
+        after(250).await;
+        let last = both("queen of");
+        assert_eq!(typed.await.unwrap(), (Err(SUPERSEDED.into()), Err(SUPERSEDED.into())));
+        let t = tokio::time::Instant::now();
+        assert_eq!(last.await.unwrap(), (Ok(()), Ok(())));
+        assert!(t.elapsed() >= Duration::from_millis(200), "{:?}", t.elapsed());
+        assert_eq!(T.settle("queen").await, Ok(()));
+        // Another query does not stop one that is waiting.
+        after(100).await;
+        let waiting = ask("queens");
+        after(100).await;
+        assert_eq!(T.settle("toto").await, Ok(()));
+        assert_eq!(waiting.await.unwrap(), Ok(()));
     }
 
     #[tokio::test(start_paused = true)]

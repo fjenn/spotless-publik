@@ -18,9 +18,10 @@ use crate::host::HostExt;
 use crate::orchestrator::ResolveError;
 use crate::state::AppState;
 
-/// Long-lived official uploads, tried in order: a second one rules out a single video being
-/// taken down or region-blocked.
-const PROBES: [&str; 2] = ["dQw4w9WgXcQ", "kJQP7kiw5Fk"];
+/// Album tracks ("Never Gonna Give You Up", "Starboy"), tried in order: a second one rules out a
+/// single one being taken down or region-blocked. Not a famous video: YouTube goes on playing
+/// `dQw4w9WgXcQ` to people it cuts every album track short for, and the check said all was well.
+const PROBES: [&str; 2] = ["lYBUbBu4W08", "3_g2un5M350"];
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
