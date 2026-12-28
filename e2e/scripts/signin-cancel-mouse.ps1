@@ -29,7 +29,8 @@ if ($Mini) { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 
 $p = Start-Process $Exe -PassThru
 for ($i = 0; $i -lt 40 -and [Native.W]::FindWindowW([NullString]::Value, 'Spotless') -eq [IntPtr]::Zero; $i++) { Start-Sleep 2 }
 Start-Sleep 10
-for ($i = 0; $i -lt 3; $i++) { Click 512 548; Start-Sleep 2 }   # "Not now", in both first-run dialogs
+for ($i = 0; $i -lt 3; $i++) { Click 512 548; Start-Sleep 2 }   # "Not now" in the Spotify dialog
+for ($i = 0; $i -lt 5; $i++) { Click 512 531; Start-Sleep 3 }   # "Not now" in the iPhone dialog, which can come late and sits higher
 if ($Mini) {
   $r = New-Object Native.W+R; $main = [Native.W]::FindWindowW([NullString]::Value, 'Spotless'); [Native.W]::GetWindowRect($main, [ref] $r) | Out-Null
   Write-Host "main window $($r.L),$($r.T),$($r.Rt),$($r.B)"; LogShot 'main'
