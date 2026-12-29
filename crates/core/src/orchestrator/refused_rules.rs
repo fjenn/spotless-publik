@@ -189,6 +189,14 @@ fn c6_only_an_upload_stream_is_handed_the_cookie() {
 
 // ── The whole resolve, against a local stand-in ─────────────────────────────────────────────
 
+/// The live tests' JavaScript engine. Only Apple systems bring one; elsewhere the cipher is off.
+fn live_js() -> Option<Arc<dyn crate::js::JsEngine>> {
+    #[cfg(target_vendor = "apple")]
+    return Some(Arc::new(crate::js::InProcEngine::jsc()));
+    #[cfg(not(target_vendor = "apple"))]
+    None
+}
+
 /// Every address that is not 127.0.0.1 goes to a proxy that writes it down and refuses it.
 pub(super) fn offline() -> &'static std::sync::Mutex<Vec<String>> {
     static PROXY: OnceLock<std::sync::Mutex<Vec<String>>> = OnceLock::new();
@@ -537,7 +545,7 @@ async fn live_token_binding() {
     };
     let other = boot.fetch_visitor_data().await.unwrap();
     let it = InnerTube::new(Session { visitor_data: Some(vd.clone()), ..Session::default() }, None).unwrap();
-    let js: Option<Arc<dyn crate::js::JsEngine>> = Some(Arc::new(crate::js::InProcEngine::jsc()));
+    let js = live_js();
     let cipher = Arc::new(CipherDeobfuscator::new(js, &dir, Arc::new(crate::cipher::PlayerConfigStore::new(&dir))));
     let db = Arc::new(crate::db::Db::open(&dir.join("b.sqlite")).unwrap());
     let o = Orchestrator::new(it, Clients::bundled(), cipher, Arc::new(PoTokenGenerator::new(db)));
@@ -601,7 +609,7 @@ async fn live_token_classes() {
     let boot = InnerTube::new(Session::default(), None).unwrap();
     let vd = boot.fetch_visitor_data().await.unwrap();
     let it = InnerTube::new(Session { visitor_data: Some(vd.clone()), ..Session::default() }, None).unwrap();
-    let js: Option<Arc<dyn crate::js::JsEngine>> = Some(Arc::new(crate::js::InProcEngine::jsc()));
+    let js = live_js();
     let cipher = Arc::new(CipherDeobfuscator::new(js, &dir, Arc::new(crate::cipher::PlayerConfigStore::new(&dir))));
     let db = Arc::new(crate::db::Db::open(&dir.join("c.sqlite")).unwrap());
     let o = Orchestrator::new(it, Clients::bundled(), cipher, Arc::new(PoTokenGenerator::new(db)));
@@ -659,7 +667,7 @@ async fn live_refused_minter() {
     std::fs::create_dir_all(&dir).unwrap();
     let vd = InnerTube::new(Session::default(), None).unwrap().fetch_visitor_data().await.unwrap();
     let it = InnerTube::new(Session { visitor_data: Some(vd.clone()), ..Session::default() }, None).unwrap();
-    let js: Option<Arc<dyn crate::js::JsEngine>> = Some(Arc::new(crate::js::InProcEngine::jsc()));
+    let js = live_js();
     let cipher = Arc::new(CipherDeobfuscator::new(js, &dir, Arc::new(crate::cipher::PlayerConfigStore::new(&dir))));
     let fresh = |n: usize| {
         let db = Arc::new(crate::db::Db::open(&dir.join(format!("m{n}.sqlite"))).unwrap());
@@ -715,7 +723,7 @@ async fn live_token_client_plays_as_somebody_else() {
     let (vd, other) = (boot.fetch_visitor_data().await.unwrap(), boot.fetch_visitor_data().await.unwrap());
     let it = InnerTube::new(Session { visitor_data: Some(vd), ..Session::default() }, None).unwrap();
     it.set_anon_visitor_data(Some(other));
-    let js: Option<Arc<dyn crate::js::JsEngine>> = Some(Arc::new(crate::js::InProcEngine::jsc()));
+    let js = live_js();
     let config = Arc::new(crate::cipher::PlayerConfigStore::new(&dir));
     config.refresh_rate_limited().await;
     let cipher = Arc::new(CipherDeobfuscator::new(js, &dir, config));

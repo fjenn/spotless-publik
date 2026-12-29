@@ -26,7 +26,8 @@ const PROBES: [&str; 2] = ["lYBUbBu4W08", "3_g2un5M350"];
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Health {
-    /// `ok` | `failed` | `offline`.
+    /// `ok` | `failed` | `offline` | `sign-in` (YouTube wants an account from this connection:
+    /// nothing an update of ours fixes, and the song somebody plays says so itself).
     pub status: &'static str,
     pub ok: bool,
     /// The client that produced the working stream (`WEB_REMIX`, `TVHTML5`, `rustypipe`, …).
@@ -45,6 +46,7 @@ pub fn verdict(resolved: &Result<String, ResolveError>, served: Option<bool>) ->
         Ok(_) if served != Some(false) => "ok",
         Ok(_) => "failed",
         Err(ResolveError::Unreachable(_)) => "offline",
+        Err(ResolveError::SignInRequired(_)) => "sign-in",
         Err(_) => "failed",
     }
 }
@@ -67,7 +69,7 @@ async fn probe(st: &AppState, video_id: &str) -> Health {
     let started = Instant::now();
     let res = tokio::time::timeout(
         Duration::from_secs(25),
-        st.orchestrator.resolve(video_id, false, st.quality(), &st.disabled_clients()),
+        crate::import::unnoted(st.orchestrator.resolve(video_id, false, st.quality(), &st.disabled_clients())),
     )
     .await
     .unwrap_or_else(|_| Err(ResolveError::Unreachable("timed out".into())));
@@ -136,5 +138,7 @@ mod tests {
         );
         assert_eq!(verdict(&Ok("WEB_REMIX".into()), Some(false)), "failed", "googlevideo said 403");
         assert_eq!(verdict(&Err(ResolveError::Unreachable("dns".into())), None), "offline");
+        assert_eq!(verdict(&Err(ResolveError::SignInRequired("x".into())), None), "sign-in");
+        assert_eq!(verdict(&Err(ResolveError::Refused("x".into())), None), "failed");
     }
 }
